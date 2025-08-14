@@ -1,22 +1,20 @@
 import sys
 import os
 import subprocess
+import struct
+import platform
 try:
     import requests
-except ImportError:
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'requests'])
-finally:
-    import requests
+except ImportError as e:
+    raise ImportError("Missing dependency 'requests'. Please run: pip install -r requirements.txt") from e
 import urllib, time
 from io import BytesIO
 from zipfile import ZipFile
 import tarfile
 try:
     from clint.textui import progress
-except ImportError:
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'clint'])
-finally:
-    from clint.textui import progress
+except ImportError as e:
+    raise ImportError("Missing dependency 'clint'. Please run: pip install -r requirements.txt") from e
 
 ######## This script is only for educational purpose ########
 ######## use it on your own RISK ########
@@ -24,19 +22,16 @@ finally:
 ######## caused to you using this script ########
 
 def os_arch():
-    os_arch = '32'
-    if os.name == 'nt':
-        output = subprocess.check_output(['wmic', 'os', 'get', 'OSArchitecture'])
-        os_arch = output.split()[1].decode('utf-8').replace('-bit', '')
-    else:
-        output = subprocess.check_output(['uname', '-m'])
-        if type(output) != str:
-            output = output.decode('utf-8')
-        if 'x86_64' in output:
-            os_arch = '64'
-        else:
-            os_arch = '32'
-    return os_arch
+    """Return '64' or '32' using modern, cross-platform checks (no WMIC)."""
+    try:
+        bits = struct.calcsize("P") * 8
+        return '64' if bits == 64 else '32'
+    except Exception:
+        # Fallback on machine string
+        mach = (platform.machine() or '').lower()
+        if '64' in mach or mach in ('x86_64', 'amd64', 'arm64', 'aarch64'):
+            return '64'
+        return '32'
 
 def get_platform_architecture_firefox():
     if sys.platform.startswith('linux'):
@@ -117,13 +112,28 @@ def get_chrome_version():
         except:
             return None
     elif platform == 'win':
-        try:
-            process = subprocess.Popen(
-                ['reg', 'query', 'HKEY_CURRENT_USER\\Software\\Google\\Chrome\\BLBeacon', '/v', 'version'],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL
-            )
-            version = process.communicate()[0].decode('UTF-8').strip().split()[-1]
-        except:
+        def query_reg(paths, value='version'):
+            for p in paths:
+                try:
+                    process = subprocess.Popen(
+                        ['reg', 'query', p, '/v', value],
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL
+                    )
+                    out = process.communicate()[0].decode('UTF-8', errors='ignore').strip()
+                    parts = out.split()
+                    if parts:
+                        ver = parts[-1]
+                        if any(ch.isdigit() for ch in ver):
+                            return ver
+                except Exception:
+                    continue
+            return None
+        version = query_reg([
+            'HKEY_CURRENT_USER\\Software\\Google\\Chrome\\BLBeacon',
+            'HKEY_LOCAL_MACHINE\\SOFTWARE\\Google\\Chrome\\BLBeacon',
+            'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Google\\Chrome\\BLBeacon',
+        ])
+        if version is None:
             return None
     else:
         return
@@ -131,6 +141,37 @@ def get_chrome_version():
         version = version.split(' ')[0]
     except:
         pass
+    return version
+
+
+def get_edge_version():
+    """
+    :return: the version of Microsoft Edge installed on client (Windows only)
+    """
+    if not sys.platform.startswith('win'):
+        return None
+    def query_reg(paths, value='version'):
+        for p in paths:
+            try:
+                process = subprocess.Popen(
+                    ['reg', 'query', p, '/v', value],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL
+                )
+                out = process.communicate()[0].decode('UTF-8', errors='ignore').strip()
+                parts = out.split()
+                if parts:
+                    ver = parts[-1]
+                    if any(ch.isdigit() for ch in ver):
+                        return ver
+            except Exception:
+                continue
+        return None
+    # Try user and machine hives
+    version = query_reg([
+        'HKEY_CURRENT_USER\\Software\\Microsoft\\Edge\\BLBeacon',
+        'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Edge\\BLBeacon',
+        'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Edge\\BLBeacon',
+    ])
     return version
 
 def get_latest_geckodriver_version():

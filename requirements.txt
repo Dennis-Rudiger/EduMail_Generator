@@ -1,0 +1,6 @@
+# Pin to known-working versions as of 2025-08
+selenium>=4.26,<5
+faker>=24,<25
+requests>=2.31,<3
+colorama>=0.4.6,<0.5
+clint>=0.5.1,<0.6

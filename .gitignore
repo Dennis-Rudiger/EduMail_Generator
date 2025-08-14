@@ -1,0 +1,16 @@
+# Generated artifacts and local settings
+myccAcc.txt
+prefBrowser.txt
+webdriver/
+bot.exe
+.venv/
+# Env-specific caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+# VS Code
+.vscode/
+# OS junk
+.DS_Store
+Thumbs.db

@@ -1,6 +1,6 @@
 import subprocess
 import sys
-from __dwnldDrivers.versions import *
+from __dwnldDrivers.versions import get_firefox_version, get_chrome_version
 
 ######## This script is only for educational purpose ########
 ######## use it on your own RISK ########
@@ -8,25 +8,26 @@ from __dwnldDrivers.versions import *
 ######## caused to you using this script ########
 ######## Github Repo - https://git.io/JJisT/ ########
 
-def install(name):
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', name])
+def install_requirements():
+    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-r', 'requirements.txt'])
 
 def main():
 
-    my_packages = ['requests', 'clint', 'faker', 'selenium', 'colorama']
+    # Install dependencies from requirements.txt (use a venv recommended)
+    try:
+        install_requirements()
+    except subprocess.CalledProcessError as e:
+        print('Failed to install requirements. Ensure you are in a virtual environment and try again.')
+        raise
 
-    installed_pr = [] 
-    
-    for package in my_packages:
-        install(package)
-        print('\n')
+    installed_pr = []
 
     print('Firefox')
     firefox_ver = get_firefox_version()
-    if firefox_ver != None:
+    if firefox_ver is not None:
         is_firefox_there = 1
         installed_pr.append('Firefox')
-        setup_Firefox(firefox_ver)
+        # Selenium Manager handles geckodriver automatically; no manual download needed
     else:
         is_firefox_there = 0
         print('Firefox isn\'t installed')
@@ -34,10 +35,10 @@ def main():
     print('\nChrome')
     chrome_ver = get_chrome_version()
 
-    if chrome_ver != None:
+    if chrome_ver is not None:
         is_chrome_there = 1
         installed_pr.append('Chrome')
-        setup_Chrome(chrome_ver)
+        # Selenium Manager handles chromedriver automatically; no manual download needed
     else:
         is_chrome_there = 0
         print('Chrome isn\'t installed')
